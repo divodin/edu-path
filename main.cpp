@@ -16,16 +16,18 @@ struct  Edge
 struct Materi
 {
     string id;
+    string topik; // payung untuk topik
     string judul;
     string konten;
     bool statusSelesai;
     int inDegree ; // jumlah untuk syarat berapa materi yang harus dipelajari 
-    Edge* daftarLanjutan;
+    Edge* daftarLanjutan; // untuk graph 
     Materi* next ; // pointer yang digunakan untuk kemateri selanjutnya 
 
     // constructor: otomatis berjalan saat membuat materi baru 
-    Materi (string _id, string _judul, string _konten){
+    Materi (string _id, string _topik,string _judul, string _konten){
         id = _id;
+        topik = _topik;
         judul = _judul;
         konten = _konten;
         statusSelesai = false;
@@ -36,34 +38,22 @@ struct Materi
 };
 
 
-// cetakan node qeue
-struct QueueNode {
+// Pembungkus pointer Materi (dipakai bersama oleh Queue & Stack)
+struct PointerNode {
     Materi* data;
-    QueueNode* next;
+    PointerNode* next;
 };
 
 // berfungsi untuk pointer awal dari linked list 
 Materi* headMateri = nullptr; // untuk  linked list
-QueueNode* frontQueue = nullptr; // untuk node awal queue
-QueueNode* rearQueue = nullptr; // untuk queue akhir
+PointerNode* frontQueue = nullptr;  // Queue Depan
+PointerNode* rearQueue = nullptr;   // Queue Belakang
+PointerNode* topStack = nullptr;    // Stack Puncak (Riwayat Terakhir)
 
 
 // function linkedd list 
 
-// fungsi menambahkan materi ke ujung paling belakang linked list 
 
-void tambahMateri (string id, string judul, string konten){
-    Materi* baru = new Materi(id, judul, konten);
-    if (headMateri == nullptr){
-        headMateri = baru ; // jika rak masih kosong maka isi dengan materi baru ini 
-    } else {
-        Materi* temp = headMateri;
-        while( temp -> next != nullptr){
-            temp = temp -> next; // menjalankan terus sampai kepada node paling akhir
-        }
-        temp -> next = baru; // sambungkan ke yang palng belakang
-    }
-}
 
 // function untuk menampilkan semua materi (traversal linked list)
 void tampilkanSemuaMateri(){
@@ -76,6 +66,7 @@ void tampilkanSemuaMateri(){
     }
     
 }
+// function tambah materi 
 
 //  function untuk mencari materi yang ada (Linear Search )
 Materi* cariMateri(string keyword){
@@ -91,6 +82,20 @@ Materi* cariMateri(string keyword){
     return nullptr;
 }
 
+// fungsi menambahkan materi ke ujung paling belakang linked list 
+
+void tambahMateri (string id,string topik, string judul, string konten){
+    Materi* baru = new Materi(id, topik, judul, konten);
+    if (headMateri == nullptr){
+        headMateri = baru ; // jika rak masih kosong maka isi dengan materi baru ini 
+    } else {
+        Materi* temp = headMateri;
+        while( temp -> next != nullptr){
+            temp = temp -> next; // menjalankan terus sampai kepada node paling akhir
+        }
+        temp -> next = baru; // sambungkan ke yang palng belakang
+    }
+}
 //  kumpulan function untuk graph dan queue
 
 // function untuk menghubungkan syarat dimana asal harrus terpenuhi sebelum tujuan 
@@ -110,7 +115,7 @@ void tambahPrasyarat(string idAsal, string idTujuan){
 }
 // Memasukkan materi yang sudah tidak tergembok ke antrean rekomendasi
 void enqueueRekomendasi(Materi* m) {
-    QueueNode* baru = new QueueNode{m, nullptr};
+    PointerNode* baru = new PointerNode{m, nullptr};
     if (rearQueue == nullptr)
     {
         frontQueue = rearQueue = baru;
@@ -119,21 +124,30 @@ void enqueueRekomendasi(Materi* m) {
         rearQueue = baru;
     }
 }
-// mengeluarkan materi paling depan dari antrean rekomendasi 
-Materi* dequeueRekomendasi(){
-    if (frontQueue == nullptr) return nullptr;
+// menghapus materi spesifik dari antrean  
+void hapusDariQueue(Materi* m){
+    if (frontQueue == nullptr) return;
+    PointerNode* curr = frontQueue;
+    PointerNode* prev = nullptr;
 
-    QueueNode* hapus = frontQueue;
-    Materi* hasil = hapus->data;
-    frontQueue = frontQueue->next;
-
-    if (frontQueue == nullptr)
+    while (curr != nullptr)
     {
-        rearQueue = nullptr;
+        if (curr->data == m)
+        {
+            if (prev == nullptr)
+            {
+                frontQueue = curr->next;
+                if (frontQueue == nullptr) rearQueue = nullptr;
+            } else {
+                prev->next = curr->next;
+                if (curr == rearQueue) rearQueue = prev;
+            }
+            delete curr;
+            return;
+        }
+        prev = curr;
+        curr = curr->next;
     }
-    delete hapus;
-    return hasil;
-    
 }
 //  menampilkan isi antrean rekomendasi saat ini
 void tampilkanRekomendasi(){
@@ -143,7 +157,7 @@ void tampilkanRekomendasi(){
         cout<<"(antrean kosong)\n";
         return;
     }
-    QueueNode* temp = frontQueue;
+    PointerNode* temp = frontQueue;
     int nomor = 1;
     while (temp != nullptr)
     {
@@ -152,25 +166,58 @@ void tampilkanRekomendasi(){
         nomor++;
     }
 }
+// 4. operasi stack (baca riwayat)
+// menaruh materi yang dibuka ke tumpukan paling atas 
+void pushRiwayat(Materi* m){
+    PointerNode* baru = new PointerNode{m, topStack};
+    topStack = baru;
+}
+// pop: mengambil dan menghapus materi paling atas saat tombol back ditekan 
+Materi* popRiwayat(){
+    if(topStack == nullptr) return nullptr;
+    PointerNode* hapus = topStack;
+    Materi* data = hapus->data;
+    topStack = topStack->next;
+    delete hapus;
+    return data;
+}
+void tampilkanRiwayat(){
+    cout<< "-- riwayat materi yang dibuka ---\n";
+    if (topStack == nullptr){
+        cout<< "(Belum ada materi yang dibuka)\n";
+        return;
+    }
+    PointerNode* temp = topStack;
+    while (temp != nullptr){
+        cout<< (temp == topStack ? "[TERAKHIR]" : "       ")
+            << "[" << temp->data->id<< temp->data->judul<<"(" << temp->data->topik<<")\n";
+            temp = temp->next;
+    }
+    
+}
+// logika dan selesaikan materi 
+void bukaMateri(string id){
+    Materi* m = cariMateri(id);
+    if(m == nullptr){
+        cout << "[Error] Materi tidak ditemukan.\n";
+        return;
+    }
+    if (m->inDegree > 0 && !m->statusSelesai){
+        cout << "[Terkunci] Selesaikan dulu " << m->inDegree << " materi prasyaratnya!\n";
+        return;
+    }
+    // catat ke stack untuk riwayat setiap kali berhasil dibuka
+    pushRiwayat(m);
+    cout << "\n>>> MEMBACA: [" << m->id << "] " << m->judul << " (" << m->topik << ")\n";
+    cout << "    Isi: " << m->konten << "\n";
+}
 // menamatkan materi dan membuka gembok materi lanjutannya (BFS)
 void selesaikanMateri(string id){
     Materi* m = cariMateri(id);
-    if (m == nullptr)
-    {
-        cout<<"materi tidak ditemukan\n";
-        return;
-        /* code */
-    }
-    if (m->inDegree > 0 )
-    {
-        cout<<"[Terkunci] selesaikan dulu "<<m->inDegree<<" materi prasyaratnya!\n";
-        /* code */
-        return;
-    }
-    
+    if (m == nullptr || m->statusSelesai) return;
     m->statusSelesai = true;
-    dequeueRekomendasi(); //keluarkan dari antrean karena sudah selesai 
-    cout<<"\n[Sukses] Kamu menamatkan: ["<<m->id<<"] "<<m->judul<<"\n";
+    hapusDariQueue(m); //keluarkan dari antrean karena sudah selesai 
+    cout << "[Tamat] " << m->id << " (" << m->judul << ") selesai!\n";
 
     // cek semua materi lanjutan yang terhubung dengan materi ini 
     Edge* panah = m->daftarLanjutan;
@@ -187,38 +234,48 @@ void selesaikanMateri(string id){
         panah = panah->next;
     }
 }
-int main (){
-    tambahMateri("M01", "Variabel & Tipe Data", "Isi M01...");
-    tambahMateri("M02", "Percabangan", "Isi M02...");
-    tambahMateri("M03", "Perulangan", "Isi M03...");
-    tambahMateri("M04", "Array", "Isi M04...");
+// ==========================================
+// 6. PENGUJIAN TAHAP 4
+// ==========================================
+int main() {
+    // Topik 1: C++ Dasar (Jalur Graph 1)
+    tambahMateri("CPP-01", "C++ Dasar", "Variabel & Tipe Data", "Variabel menyimpan data di RAM...");
+    tambahMateri("CPP-02", "C++ Dasar", "Percabangan", "If-else mengatur alur keputusan...");
+    tambahPrasyarat("CPP-01", "CPP-02");
 
-    tambahPrasyarat("M01", "M02");
-    tambahPrasyarat("M01", "M03");
-    tambahPrasyarat("M02", "M04");
-    tambahPrasyarat("M03", "M04");
-    tampilkanSemuaMateri();
+    // Topik 2: Web Dasar (Jalur Graph 2 - Mandiri, tidak terikat C++)
+    tambahMateri("WEB-01", "Web Dasar", "Struktur HTML", "HTML membentuk kerangka halaman...");
+    tambahMateri("WEB-02", "Web Dasar", "Styling CSS", "CSS mempercantik tampilan HTML...");
+    tambahPrasyarat("WEB-01", "WEB-02");
 
+    // Masukkan semua materi pembuka (inDegree == 0) ke Queue
     Materi* temp = headMateri;
     while (temp != nullptr) {
-        if (temp->inDegree == 0) {
-            enqueueRekomendasi(temp);
-        }
+        if (temp->inDegree == 0) enqueueRekomendasi(temp);
         temp = temp->next;
     }
-    // Tes Alur Belajar:
-    cout << "Kondisi Awal:\n";
+
+    // 1. Cek antrean awal (muncul CPP-01 dan WEB-01)
     tampilkanRekomendasi();
 
-    // Coba paksa selesaikan M04 (pasti ditolak karena masih tergembok M02 & M03)
-    cout << "\nCoba lompat ke M04:\n";
-    selesaikanMateri("M04");
+    // 2. Simulasi user membuka & menamatkan CPP-01, lalu membuka WEB-01
+    bukaMateri("CPP-01");
+    selesaikanMateri("CPP-01");
+    bukaMateri("WEB-01");
 
-    // Selesaikan M01 -> otomatis M02 dan M03 masuk ke Queue!
-    selesaikanMateri("M01");
-
-    cout << "\nKondisi Setelah M01 Selesai:\n";
+    // 3. Cek antrean rekomendasi terbaru & riwayat Stack
+    cout << "\n";
     tampilkanRekomendasi();
+    cout << "\n";
+    tampilkanRiwayat();
+
+    // 4. Simulasi user menekan tombol "Kembali" (Pop Stack)
+    cout << "\n[Tombol Back Ditekan]\n";
+    Materi* ditutup = popRiwayat();
+    cout << "Menutup: " << ditutup->judul << "\n";
+    if (topStack != nullptr) {
+        cout << "Sekarang kembali melihat: " << topStack->data->judul << "\n";
+    }
 
     return 0;
 }
